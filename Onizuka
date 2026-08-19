@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>鬼書堂 — Oni Shoten</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700;800&family=Noto+Serif+JP:wght@300;400;500&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+  :root{
+    --oni-black:#0b0c0f;
+    --oni-panel:#151417;
+    --oni-panel-2:#1d1b1c;
+    --bone:#e9e1cc;
+    --bone-dim:#c9c0a8;
+    --ember:#b23a2a;
+    --ember-bright:#e2603f;
+    --gold:#c9a35c;
+    --smoke:#2a3238;
+    --line: rgba(233,225,204,0.12);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--oni-black);
+    color:var(--bone);
+    font-family:'Noto Serif JP','Zen Kaku Gothic New',serif;
+    font-weight:300;
+    overflow-x:hidden;
+    position:relative;
+    cursor:default;
+  }
+  h1,h2,h3,.display{ font-family:'Shippori Mincho B1', serif; font-weight:800; letter-spacing:0.02em; }
+  .eyebrow{
+    font-family:'Zen Kaku Gothic New', sans-serif; text-transform:uppercase;
+    letter-spacing:0.35em; font-size:0.68rem; color:var(--gold);
+    display:flex; align-items:center; gap:0.8em;
+  }
+  .eyebrow::before{content:"";width:2.4em;height:1px;background:var(--gold);display:inline-block;}
+  a{color:inherit;} ::selection{background:var(--ember); color:var(--bone);}
+
+  /* ---------- ember cursor trail ---------- */
+  .spark{
+    position:fixed; width:5px; height:5px; border-radius:50%;
+    background:radial-gradient(circle, var(--ember-bright), var(--ember) 60%, transparent 70%);
+    pointer-events:none; z-index:999; opacity:0.9;
+    animation: spark-fade 0.9s ease-out forwards;
+  }
+  @keyframes spark-fade{ to{ transform:translateY(-24px) scale(0.2); opacity:0; } }
+
+  /* ---------- ember particle field ---------- */
+  #ember-field{ position:fixed; inset:0; pointer-events:none; z-index:1; overflow:hidden; }
+  .ember-particle{
+    position:absolute; bottom:-5%; border-radius:50%;
+    background:radial-gradient(circle at 35% 35%, var(--ember-bright), var(--ember) 65%, transparent 80%);
+    opacity:0.55; filter:blur(0.3px);
+    animation: rise linear infinite, flicker 2.2s ease-in-out infinite;
+  }
+  @keyframes rise{ from{ transform:translateY(0) translateX(0);} to{ transform:translateY(-115vh) translateX(30px);} }
+  @keyframes flicker{ 0%,100%{opacity:.25;} 50%{opacity:.75;} }
+
+  /* ---------- flame divider ---------- */
+  .flame-divider{ position:relative; height:90px; overflow:hidden; z-index:2; }
+  .flame-divider svg{ width:100%; height:100%; }
+  .flame-path{ animation: flame-flicker 4s ease-in-out infinite; transform-origin:bottom center; }
+  .flame-path.f2{ animation-duration:5s; animation-delay:.4s; }
+  .flame-path.f3{ animation-duration:3.4s; animation-delay:.2s; }
+  @keyframes flame-flicker{ 0%,100%{ transform:scaleY(1) skewX(0deg);} 50%{ transform:scaleY(1.08) skewX(1.5deg);} }
+
+  /* ---------- nav ---------- */
+  nav{
+    position:sticky; top:0; z-index:50;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:1.3rem 5vw; background:rgba(11,12,15,0.78); backdrop-filter: blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .brandmark{display:flex; align-items:center; gap:0.7rem;}
+  .brandmark svg{width:32px; height:32px;}
+  .brandmark span{font-family:'Shippori Mincho B1',serif; font-size:1.1rem; letter-spacing:0.04em;}
+  .navlinks{display:flex; align-items:center; gap:2rem; font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.83rem;}
+  .navlinks a{opacity:0.75; text-decoration:none; transition:opacity .3s;}
+  .navlinks a:hover{opacity:1; color:var(--ember-bright);}
+  .cart-btn{
+    position:relative; background:none; border:1px solid var(--gold); color:var(--bone);
+    padding:0.55rem 1rem; font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.8rem;
+    cursor:pointer; letter-spacing:0.05em; transition:all .3s;
+  }
+  .cart-btn:hover{ background:var(--gold); color:var(--oni-black); }
+  .cart-badge{
+    position:absolute; top:-9px; right:-9px; background:var(--ember); color:var(--bone);
+    font-size:0.65rem; width:20px; height:20px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; font-family:'Zen Kaku Gothic New',sans-serif;
+  }
+
+  /* ---------- hero ---------- */
+  .hero{
+    position:relative; min-height:100vh; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:10vh 6vw 6vh; overflow:hidden;
+    background:
+      radial-gradient(ellipse at 75% 15%, rgba(178,58,42,0.22), transparent 55%),
+      radial-gradient(ellipse at 20% 85%, rgba(201,163,92,0.08), transparent 50%),
+      var(--oni-black);
+  }
+  .mask-wrap{ position:relative; width:min(60vw,420px); margin:0 auto 1rem; }
+  .mask-wrap svg{ width:100%; filter: drop-shadow(0 0 50px rgba(178,58,42,0.25)); }
+  .oni-eye{ animation: eye-pulse 3.4s ease-in-out infinite; transform-origin:center; }
+  @keyframes eye-pulse{ 0%,100%{ opacity:0.85; filter:drop-shadow(0 0 4px var(--ember-bright)); } 50%{ opacity:1; filter:drop-shadow(0 0 16px var(--ember-bright)); } }
+  .hero h1{ font-size:clamp(2.6rem,7vw,4.6rem); line-height:1.05; margin-top:0.6rem; }
+  .hero h1 .accent{ color:var(--ember-bright); }
+  .hero-sub{ margin-top:1rem; font-size:clamp(1.05rem,2vw,1.35rem); font-family:'Shippori Mincho B1',serif; font-weight:500; color:var(--bone-dim); }
+  .hero-desc{ max-width:620px; margin:1.8rem auto 0; font-size:1rem; line-height:1.9; opacity:0.75; }
+  .hero-ctas{ margin-top:2.6rem; display:flex; gap:1rem; flex-wrap:wrap; justify-content:center; }
+
+  .btn{
+    font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.82rem; letter-spacing:0.06em; text-transform:uppercase;
+    padding:0.85rem 1.7rem; border:1px solid var(--gold); background:transparent; color:var(--bone);
+    cursor:pointer; transition:all .3s;
+  }
+  .btn:hover{ background:var(--gold); color:var(--oni-black); }
+  .btn.primary{ background:var(--ember); border-color:var(--ember); }
+  .btn.primary:hover{ background:var(--ember-bright); border-color:var(--ember-bright); color:var(--oni-black); }
+
+  section{ position:relative; padding:9vh 5vw; z-index:2; }
+  .section-inner{ max-width:1240px; margin:0 auto; }
+  .section-head{ max-width:660px; margin-bottom:3.6rem; }
+  .section-head h2{ font-size:clamp(2rem,4vw,3rem); margin-top:0.7rem; line-height:1.15; }
+  .section-head p{ margin-top:1rem; font-size:1rem; line-height:1.85; opacity:0.72; }
+
+  /* ---------- shop filters ---------- */
+  .filters{ display:flex; gap:0.7rem; flex-wrap:wrap; margin-bottom:2.6rem; }
+  .filter-btn{
+    font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.78rem; letter-spacing:0.05em; text-transform:uppercase;
+    padding:0.6rem 1.2rem; border:1px solid var(--line); background:var(--oni-panel); color:var(--bone-dim);
+    cursor:pointer; transition:all .25s;
+  }
+  .filter-btn:hover{ border-color:var(--gold); color:var(--bone); }
+  .filter-btn.active{ background:var(--ember); border-color:var(--ember); color:var(--bone); }
+
+  /* ---------- book grid ---------- */
+  .book-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:1.6rem; }
+  @media(max-width:1100px){ .book-grid{ grid-template-columns:repeat(3,1fr);} }
+  @media(max-width:760px){ .book-grid{ grid-template-columns:repeat(2,1fr);} }
+  @media(max-width:480px){ .book-grid{ grid-template-columns:1fr;} }
+  .book-card{ perspective:1400px; height:400px; }
+  .book-card-inner{
+    position:relative; width:100%; height:100%; transition:transform 0.7s cubic-bezier(.4,.2,.2,1);
+    transform-style:preserve-3d;
+  }
+  .book-card:hover .book-card-inner, .book-card.flipped .book-card-inner{ transform:rotateY(180deg); }
+  .book-face{
+    position:absolute; inset:0; backface-visibility:hidden; border-radius:2px;
+    display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--line);
+  }
+  .book-front{
+    background:linear-gradient(160deg, var(--cat-a,#2a2320), var(--cat-b,#100e0d));
+    padding:0; position:relative;
+  }
+  .book-front::before{
+    content:""; position:absolute; left:0; top:0; bottom:0; width:7px;
+    background:linear-gradient(180deg, var(--gold), var(--ember));
+    z-index:2;
+  }
+  .book-cover-art{
+    flex:1; position:relative; display:flex; align-items:flex-start; justify-content:center;
+    padding:1.3rem 1.3rem 0 1.5rem; overflow:hidden;
+  }
+  .book-cover-art::before{
+    content:""; position:absolute; inset:0; opacity:0.5; mix-blend-mode:overlay; pointer-events:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  }
+  .book-cover-art::after{
+    content:""; position:absolute; inset:0;
+    background:radial-gradient(ellipse at 50% 15%, rgba(255,255,255,0.08), transparent 60%);
+  }
+  .book-cover-art .cover-frame{
+    position:absolute; inset:7px; border:1px solid rgba(233,225,204,0.22); pointer-events:none; z-index:2;
+  }
+  .book-cover-art svg{ width:66%; height:66%; position:relative; z-index:1; margin-top:0.4rem; filter:drop-shadow(0 3px 6px rgba(0,0,0,0.4)); }
+  .cover-title{
+    position:absolute; left:1.1rem; right:1.1rem; bottom:0.9rem; z-index:2; text-align:center;
+    font-family:'Shippori Mincho B1',serif; font-size:0.98rem; line-height:1.3;
+    background:linear-gradient(180deg, #f4ecd4, #c9a35c 60%, #8a6f3f);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 1px 0 rgba(0,0,0,0.3);
+  }
+  .cover-stamp{ position:absolute; bottom:0.9rem; left:1rem; z-index:2; font-family:'Shippori Mincho B1',serif; font-size:0.65rem; color:rgba(233,225,204,0.4); letter-spacing:0.15em; }
+  .ribbon{
+    position:absolute; top:0.85rem; left:-2.1rem; z-index:3; transform:rotate(-40deg);
+    background:linear-gradient(90deg, var(--ember), var(--ember-bright));
+    color:var(--bone); font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.58rem; letter-spacing:0.06em;
+    text-transform:uppercase; padding:0.25rem 2.2rem; box-shadow:0 2px 6px rgba(0,0,0,0.4);
+  }
+  .book-front .tag{
+    position:absolute; top:0.9rem; right:0.9rem; z-index:2;
+    font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.6rem; letter-spacing:0.08em;
+    text-transform:uppercase; padding:0.3rem 0.6rem; border:1px solid var(--gold); color:var(--gold);
+    background:rgba(11,12,15,0.55);
+  }
+  .book-info-band{
+    padding:0.9rem 1.2rem 1.1rem 1.6rem; border-top:1px solid rgba(233,225,204,0.14);
+    background:rgba(0,0,0,0.28); position:relative; z-index:2;
+  }
+  .book-front h3{ font-size:1.0rem; line-height:1.3; }
+  .book-front .author{ margin-top:0.3rem; font-size:0.78rem; opacity:0.65; font-family:'Zen Kaku Gothic New',sans-serif; }
+  .stars{ margin-top:0.5rem; display:flex; align-items:center; gap:0.4rem; font-size:0.78rem; }
+  .stars .star-row{ color:var(--gold); letter-spacing:1px; }
+  .stars .review-count{ font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.68rem; opacity:0.5; }
+  .book-front .price{ margin-top:0.55rem; font-family:'Shippori Mincho B1',serif; font-size:1.1rem; color:var(--ember-bright); }
+  .book-back{
+    background:var(--oni-panel); transform:rotateY(180deg); padding:1.6rem; justify-content:space-between;
+  }
+  .book-back p{ font-size:0.88rem; line-height:1.7; opacity:0.8; }
+  .book-back .add-btn{
+    align-self:flex-start; margin-top:1rem;
+    font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.75rem; letter-spacing:0.05em; text-transform:uppercase;
+    padding:0.65rem 1.1rem; background:var(--ember); border:none; color:var(--bone); cursor:pointer; transition:.25s;
+  }
+  .book-back .add-btn:hover{ background:var(--ember-bright); }
+
+  /* ---------- quote oracle ---------- */
+  .oracle{
+    background: radial-gradient(ellipse at 50% 30%, rgba(178,58,42,0.14), transparent 60%), var(--oni-panel-2);
+    text-align:center;
+  }
+  .oracle-mask{ width:min(40vw,220px); margin:0 auto 1.6rem; cursor:pointer; transition:transform .3s; }
+  .oracle-mask:hover{ transform:scale(1.04); }
+  .oracle-mask.shake{ animation: mask-shake 0.4s ease-in-out; }
+  @keyframes mask-shake{ 0%,100%{transform:translateX(0);} 25%{transform:translateX(-6px) rotate(-1deg);} 75%{transform:translateX(6px) rotate(1deg);} }
+  .oracle-hint{ font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.78rem; letter-spacing:0.1em; opacity:0.5; text-transform:uppercase; margin-bottom:2rem; }
+  .oracle-quote{
+    max-width:600px; margin:0 auto; min-height:120px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .oracle-quote p{ font-family:'Shippori Mincho B1',serif; font-size:1.5rem; line-height:1.5; opacity:0; animation:qfade .6s ease forwards; }
+  .oracle-quote .attr{ margin-top:1rem; font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.78rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--gold); opacity:0; animation:qfade .6s ease forwards .1s; }
+  @keyframes qfade{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+
+  /* ---------- philosophy strip ---------- */
+  .philosophy{ display:grid; grid-template-columns:1fr 1fr; gap:5vw; align-items:center; }
+  @media(max-width:900px){ .philosophy{ grid-template-columns:1fr; } }
+  .philosophy-visual{
+    aspect-ratio:1/1; border:1px solid var(--line); position:relative; overflow:hidden;
+    background:linear-gradient(160deg,#1a1512,#0b0c0f);
+  }
+  .philosophy-visual svg{ position:absolute; inset:0; width:100%; height:100%; }
+  .philosophy ul{ list-style:none; margin-top:1.6rem; display:flex; flex-direction:column; gap:1.2rem; }
+  .philosophy li{ border-left:2px solid var(--gold); padding-left:1.1rem; font-size:0.95rem; line-height:1.7; opacity:0.8; }
+  .philosophy li b{ display:block; color:var(--bone); font-family:'Shippori Mincho B1',serif; font-size:1.05rem; margin-bottom:0.2rem; }
+
+  /* ---------- reading room / chess ---------- */
+  .chess-section{ background:var(--oni-panel-2); }
+  .chess-grid{ display:grid; grid-template-columns:1fr 1.1fr; gap:4vw; align-items:flex-start; }
+  @media(max-width:960px){ .chess-grid{ grid-template-columns:1fr; } }
+  .chess-info h3{ font-size:1.3rem; margin-top:1.2rem; }
+  .chess-info p{ margin-top:0.7rem; font-size:0.95rem; line-height:1.8; opacity:0.72; }
+  .chess-status{ margin-top:1.4rem; padding:0.9rem 1.1rem; border:1px solid var(--line); border-left:3px solid var(--ember); font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.88rem; }
+  .chess-status b{ color:var(--gold); }
+  .chess-controls{ display:flex; gap:0.7rem; margin-top:1.2rem; flex-wrap:wrap; }
+  .mode-block{ margin-top:1.6rem; }
+  .mode-label{ display:block; font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; opacity:0.5; margin-bottom:0.6rem; }
+  .mode-row{ display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1.2rem; }
+  .mode-btn{
+    font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.76rem; letter-spacing:0.03em;
+    padding:0.5rem 0.9rem; border:1px solid var(--line); background:var(--oni-panel); color:var(--bone-dim);
+    cursor:pointer; transition:all .2s;
+  }
+  .mode-btn:hover{ border-color:var(--gold); color:var(--bone); }
+  .mode-btn.active{ background:var(--gold); border-color:var(--gold); color:var(--oni-black); }
+  .board-wrap{ background:var(--oni-panel); border:1px solid var(--line); padding:clamp(0.8rem,2vw,1.6rem); border-radius:2px; }
+  .clocks-row{ display:flex; gap:0.8rem; margin-bottom:1rem; }
+  .clock-chip{
+    flex:1; display:flex; align-items:center; justify-content:space-between; gap:0.5rem;
+    padding:0.6rem 0.9rem; border:1px solid var(--line); font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.82rem;
+    opacity:0.55; transition:all .25s;
+  }
+  .clock-chip.active-turn{ opacity:1; border-color:var(--gold); background:rgba(201,163,92,0.08); }
+  .clock-chip .dot{ width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:0.4em; }
+  .dot-w{ background:var(--bone); } .dot-b{ background:var(--ember-bright); }
+  .clock-chip b{ font-family:'Shippori Mincho B1',serif; font-size:1rem; letter-spacing:0.03em; }
+  .board-frame{ position:relative; display:flex; align-items:stretch; }
+  .ranks-col{ width:16px; flex-shrink:0; display:grid; grid-template-rows:repeat(8,1fr); margin-right:3px; }
+  .board-col{ flex:1; min-width:0; }
+  .files-row{ display:grid; grid-template-columns:repeat(8,1fr); margin-top:3px; }
+  .ranks-col span, .files-row span{
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.6rem; color:var(--gold); opacity:0.65;
+  }
+  #board{
+    display:grid; grid-template-columns:repeat(8,1fr); width:100%; aspect-ratio:1/1; border:3px solid var(--gold);
+    box-shadow: inset 0 0 26px rgba(0,0,0,0.55), 0 12px 30px rgba(0,0,0,0.4);
+  }
+  .sq{ display:flex; align-items:center; justify-content:center; font-size:clamp(1.5rem,3.6vw,2.6rem); cursor:pointer; position:relative; user-select:none; transition:background .15s; }
+  .sq.light{ background:#443c31; } .sq.dark{ background:#17130f; }
+  .sq.selected{ outline:3px solid var(--ember); outline-offset:-3px; }
+  .sq.legal::after{ content:""; position:absolute; width:22%; height:22%; border-radius:50%; background:rgba(226,96,63,0.8); box-shadow:0 0 8px rgba(226,96,63,0.65); }
+  .sq.legal.occupied::after{ width:82%; height:82%; border-radius:50%; background:transparent; border:3px solid rgba(226,96,63,0.75); box-shadow:none; }
+  .piece-w{ color:var(--bone); text-shadow:0 2px 3px rgba(0,0,0,.65); }
+  .piece-b{ color:var(--ember-bright); text-shadow:0 2px 4px rgba(0,0,0,.65); }
+  .board-footer{ display:flex; justify-content:space-between; margin-top:0.9rem; font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.75rem; opacity:0.55; }
+
+  /* ---------- cart drawer ---------- */
+  .overlay{ position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:60; opacity:0; pointer-events:none; transition:opacity .3s; }
+  .overlay.open{ opacity:1; pointer-events:auto; }
+  .drawer{
+    position:fixed; top:0; right:0; height:100%; width:min(400px,92vw); background:var(--oni-panel);
+    border-left:1px solid var(--line); z-index:70; transform:translateX(100%); transition:transform .4s cubic-bezier(.4,.2,.2,1);
+    display:flex; flex-direction:column;
+  }
+  .drawer.open{ transform:translateX(0); }
+  .drawer-head{ padding:1.6rem; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  .drawer-head h3{ font-size:1.2rem; }
+  .drawer-close{ background:none; border:none; color:var(--bone); font-size:1.4rem; cursor:pointer; }
+  .drawer-items{ flex:1; overflow-y:auto; padding:1rem 1.6rem; display:flex; flex-direction:column; gap:1rem; }
+  .drawer-empty{ opacity:0.5; font-size:0.9rem; padding:2rem 0; text-align:center; }
+  .cart-item{ display:flex; justify-content:space-between; align-items:center; gap:0.8rem; border-bottom:1px solid var(--line); padding-bottom:0.9rem; }
+  .cart-item .ci-title{ font-size:0.9rem; }
+  .cart-item .ci-price{ font-size:0.78rem; opacity:0.55; margin-top:0.25rem; }
+  .qty-controls{ display:flex; align-items:center; gap:0.5rem; flex-shrink:0; }
+  .qty-btn{
+    width:26px; height:26px; border:1px solid var(--line); background:none; color:var(--bone);
+    cursor:pointer; font-size:0.9rem; display:flex; align-items:center; justify-content:center; transition:.2s;
+  }
+  .qty-btn:hover{ border-color:var(--ember); color:var(--ember-bright); }
+  .qty-val{ min-width:1.2em; text-align:center; font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.85rem; }
+
+  /* ---------- toast ---------- */
+  .toast{
+    position:fixed; left:50%; bottom:2rem; transform:translate(-50%,20px);
+    background:var(--oni-panel); border:1px solid var(--gold); color:var(--bone);
+    padding:0.9rem 1.4rem; font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.85rem;
+    box-shadow:0 12px 30px rgba(0,0,0,0.5); z-index:80; opacity:0; pointer-events:none;
+    transition:opacity .35s, transform .35s; max-width:88vw; text-align:center;
+  }
+  .toast.show{ opacity:1; transform:translate(-50%,0); }
+
+  /* ---------- active nav ---------- */
+  .navlinks a.active{ opacity:1; color:var(--ember-bright); }
+
+  /* ---------- accessible focus ---------- */
+  a:focus-visible, button:focus-visible, .book-card:focus-visible, .sq:focus-visible{
+    outline:2px solid var(--gold); outline-offset:3px; border-radius:1px;
+  }
+  .book-card{ outline:none; }
+  .drawer-foot{ padding:1.6rem; border-top:1px solid var(--line); }
+  .drawer-total{ display:flex; justify-content:space-between; font-family:'Shippori Mincho B1',serif; font-size:1.15rem; margin-bottom:1rem; }
+
+  /* ---------- media videos ---------- */
+  .media-grid{ display:grid; grid-template-columns:1fr 1fr; gap:1.8rem; }
+  @media(max-width:800px){ .media-grid{ grid-template-columns:1fr; } }
+  .video-frame{ position:relative; width:100%; aspect-ratio:16/9; border:1px solid var(--line); overflow:hidden; background:#000; }
+  .video-frame::before{ content:""; position:absolute; inset:0; border:1px solid var(--line); pointer-events:none; z-index:2; }
+  .video-frame iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .video-caption{ margin-top:0.9rem; font-size:0.85rem; opacity:0.6; line-height:1.6; }
+
+  /* ---------- dojo mini-game ---------- */
+  .dojo-section{ background:var(--oni-panel-2); }
+  .dojo-grid{ display:grid; grid-template-columns:0.85fr 1.15fr; gap:4vw; align-items:start; }
+  @media(max-width:960px){ .dojo-grid{ grid-template-columns:1fr; } }
+  .game-hud{ display:flex; gap:0.7rem; align-items:center; flex-wrap:wrap; margin-bottom:1rem; }
+  .hud-chip{ border:1px solid var(--line); padding:0.55rem 0.9rem; font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.8rem; background:var(--oni-panel); }
+  .hud-chip b{ color:var(--gold); font-family:'Shippori Mincho B1',serif; margin-left:0.5em; letter-spacing:0.05em; }
+  .canvas-wrap{ position:relative; border:1px solid var(--line); background:linear-gradient(180deg,#1a1512,#0b0c0f); }
+  #gameCanvas{ width:100%; display:block; touch-action:none; cursor:crosshair; aspect-ratio:600/440; }
+  .game-msg{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center;
+    padding:2rem; background:rgba(11,12,15,0.78); font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.9rem;
+    line-height:1.7; opacity:1; transition:opacity .3s; pointer-events:none;
+  }
+  .game-msg.hidden{ opacity:0; }
+
+  footer{ padding:5vh 6vw; text-align:center; border-top:1px solid var(--line); font-family:'Zen Kaku Gothic New',sans-serif; font-size:0.78rem; opacity:0.45; letter-spacing:0.08em; }
+
+  /* ---------- scroll reveal ---------- */
+  .reveal{ opacity:0; transform:translateY(28px); transition:opacity .8s ease, transform .8s ease; }
+  .reveal.in-view{ opacity:1; transform:translateY(0); }
+
+  /* ---------- back to top ---------- */
+  #toTop{
+    position:fixed; right:1.6rem; bottom:1.6rem; z-index:45;
+    width:46px; height:46px; border-radius:50%; border:1px solid var(--gold);
+    background:rgba(21,20,23,0.85); backdrop-filter:blur(6px); color:var(--gold);
+    font-size:1.1rem; cursor:pointer; opacity:0; pointer-events:none; transform:translateY(10px);
+    transition:opacity .3s, transform .3s; display:flex; align-items:center; justify-content:center;
+  }
+  #toTop.show{ opacity:1; pointer-events:auto; transform:translateY(0); }
+  #toTop:hover{ background:var(--gold); color:var(--oni-black); }
+
+  /* ---------- trust badges ---------- */
+  .trust-row{
+    display:flex; flex-wrap:wrap; gap:1.6rem; justify-content:center;
+    margin-top:2.6rem; padding-top:2.2rem; border-top:1px solid var(--line);
+  }
+  .trust-item{
+    display:flex; align-items:center; gap:0.6rem; font-family:'Zen Kaku Gothic New',sans-serif;
+    font-size:0.8rem; opacity:0.75;
+  }
+  .trust-item svg{ width:20px; height:20px; flex-shrink:0; color:var(--gold); }
+
+  /* ---------- mobile nav ---------- */
+  .nav-toggle{ display:none; background:none; border:1px solid var(--line); color:var(--bone); width:38px; height:38px; cursor:pointer; font-size:1.1rem; }
+  @media(max-width:880px){
+    .nav-toggle{ display:flex; align-items:center; justify-content:center; }
+    .navlinks{
+      position:fixed; top:64px; left:0; right:0; z-index:49;
+      flex-direction:column; align-items:stretch; gap:0; background:rgba(11,12,15,0.97);
+      border-bottom:1px solid var(--line); max-height:0; overflow:hidden; transition:max-height .35s ease;
+      padding:0 5vw;
+    }
+    .navlinks.open{ max-height:400px; padding:1rem 5vw 1.4rem; }
+    .navlinks a{ padding:0.8rem 0; border-bottom:1px solid var(--line); opacity:0.85; }
+    .navlinks .cart-btn{ margin-top:0.8rem; width:100%; text-align:center; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.001s !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="ember-field" aria-hidden="true"></div>
+<div class="overlay" id="overlay"></div>
+<button id="toTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Наверх">↑</button>
+
+<nav>
+  <div class="brandmark">
+    <svg viewBox="0 0 60 60"><path d="M30 6 L38 22 L52 20 L42 32 L48 48 L30 40 L12 48 L18 32 L8 20 L22 22 Z" fill="none" stroke="#b23a2a" stroke-width="2.5"/></svg>
+    <span>鬼書堂 · Oni Shoten</span>
+  </div>
+  <div class="navlinks" id="navLinks">
+    <a href="#shop">Магазин</a>
+    <a href="#oracle">Мудрость</a>
+    <a href="#media">Видео</a>
+    <a href="#dojo">Додзё</a>
+    <a href="#room">Шахматы</a>
+    <button class="cart-btn" onclick="toggleCart(true)">Корзина <span class="cart-badge" id="cartBadge">0</span></button>
+  </div>
+  <button class="nav-toggle" id="navToggle" aria-label="Меню" aria-expanded="false">☰</button>
+</nav>
+
+<header class="hero">
+  <div class="mask-wrap">
+    <svg viewBox="0 0 300 300">
+      <path d="M150 20 C90 20 55 65 55 120 C55 175 85 230 100 250 C110 264 130 272 150 272 C170 272 190 264 200 250 C215 230 245 175 245 120 C245 65 210 20 150 20 Z" fill="#e9e1cc" opacity="0.95"/>
+      <path d="M95 40 C80 20 70 -5 78 -20 C95 -10 105 15 108 45 Z" fill="#c9a35c"/>
+      <path d="M205 40 C220 20 230 -5 222 -20 C205 -10 195 15 192 45 Z" fill="#c9a35c"/>
+      <g class="oni-eye"><ellipse cx="112" cy="128" rx="16" ry="10" fill="#0b0c0f"/><circle cx="112" cy="128" r="6" fill="#e2603f"/></g>
+      <g class="oni-eye" style="animation-delay:.3s"><ellipse cx="188" cy="128" rx="16" ry="10" fill="#0b0c0f"/><circle cx="188" cy="128" r="6" fill="#e2603f"/></g>
+      <path d="M100 175 Q150 230 200 175 Q195 205 150 220 Q105 205 100 175 Z" fill="#0b0c0f"/>
+      <path d="M112 182 L120 200 M128 190 L133 208 M150 194 L150 212 M172 190 L167 208 M188 182 L180 200" stroke="#c9a35c" stroke-width="4" stroke-linecap="round"/>
+      <path d="M60 100 Q40 130 55 160" stroke="#b23a2a" stroke-width="1.5" fill="none" opacity="0.6"/>
+      <path d="M240 100 Q260 130 245 160" stroke="#b23a2a" stroke-width="1.5" fill="none" opacity="0.6"/>
+    </svg>
+  </div>
+  <div class="eyebrow" style="justify-content:center;">鬼書堂 · Книги, выкованные в огне мудрости</div>
+  <h1>Бизнес. Дзен. <span class="accent">Огонь.</span></h1>
+  <div class="hero-sub">Книжная лавка на стыке японской философии и жёсткой деловой хватки</div>
+  <p class="hero-desc">Мы собрали классику самурайской стратегии и новые тексты о дзен-подходе к бизнесу — для тех, кто ведёт переговоры как поединок, а решения принимает с ясностью пустого ума.</p>
+  <div class="hero-ctas">
+    <button class="btn primary" onclick="document.getElementById('shop').scrollIntoView({behavior:'smooth'})">В магазин</button>
+    <button class="btn" onclick="document.getElementById('oracle').scrollIntoView({behavior:'smooth'})">Спросить оракула</button>
+  </div>
+  <div class="trust-row">
+    <div class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h13v9H3zM16 10h3l2 3v3h-5z"/><circle cx="7.5" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></svg>Доставка от 1 дня</div>
+    <div class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 4 5v6c0 5 3.4 8.7 8 11 4.6-2.3 8-6 8-11V5z"/></svg>Безопасная оплата</div>
+    <div class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19.5V6a2 2 0 0 1 2-2h9l5 5v10.5"/><path d="M15 4v5h5"/></svg>Печатные и электронные версии</div>
+    <div class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21s-7-4.35-9.5-9C.5 7.5 3 3.5 7 3.5c2 0 3.7 1.1 5 3 1.3-1.9 3-3 5-3 4 0 6.5 4 4.5 8.5-2.5 4.65-9.5 9-9.5 9Z"/></svg>Выбор наших читателей</div>
+  </div>
+</header>
+
+<div class="flame-divider">
+  <svg viewBox="0 0 1200 90" preserveAspectRatio="none">
+    <path class="flame-path" d="M0 90 Q30 40 60 90 Q90 20 120 90 Q150 50 180 90 Q210 10 240 90 Q270 45 300 90 Q330 25 360 90 Q390 55 420 90 Q450 15 480 90 Q510 40 540 90 Q570 20 600 90 Q630 50 660 90 Q690 10 720 90 Q750 45 780 90 Q810 25 840 90 Q870 55 900 90 Q930 15 960 90 Q990 40 1020 90 Q1050 20 1080 90 Q1110 50 1140 90 Q1170 25 1200 90 L1200 90 L0 90 Z" fill="#b23a2a" opacity="0.5"/>
+    <path class="flame-path f2" d="M0 90 Q40 55 80 90 Q120 30 160 90 Q200 60 240 90 Q280 20 320 90 Q360 50 400 90 Q440 25 480 90 Q520 55 560 90 Q600 15 640 90 Q680 45 720 90 Q760 20 800 90 Q840 50 880 90 Q920 25 960 90 Q1000 55 1040 90 Q1080 15 1120 90 Q1160 40 1200 90 L1200 90 L0 90 Z" fill="#e2603f" opacity="0.35"/>
+    <path class="flame-path f3" d="M0 90 Q50 65 100 90 Q150 45 200 90 Q250 70 300 90 Q350 35 400 90 Q450 60 500 90 Q550 40 600 90 Q650 70 700 90 Q750 30 800 90 Q850 60 900 90 Q950 40 1000 90 Q1050 65 1100 90 Q1150 45 1200 90 L1200 90 L0 90 Z" fill="#c9a35c" opacity="0.2"/>
+  </svg>
+</div>
+
+<section id="shop">
+  <div class="section-inner">
+    <div class="section-head">
+      <div class="eyebrow">書架 · Каталог</div>
+      <h2>Полка мудрости и стратегии</h2>
+      <p>Наведите на обложку, чтобы перевернуть книгу и узнать её суть. Классика — переиздания самурайских трактатов; новинки — современные тексты о дзен-подходе к делу.</p>
+    </div>
+    <div class="filters" id="filters">
+      <button class="filter-btn active" data-cat="all">Все</button>
+      <button class="filter-btn" data-cat="business">Бизнес</button>
+      <button class="filter-btn" data-cat="philosophy">Философия</button>
+      <button class="filter-btn" data-cat="classic">Классика стратегии</button>
+    </div>
+    <div class="book-grid" id="bookGrid"></div>
+  </div>
+</section>
+
+<div class="flame-divider">
+  <svg viewBox="0 0 1200 90" preserveAspectRatio="none">
+    <path class="flame-path" d="M0 0 Q30 50 60 0 Q90 70 120 0 Q150 40 180 0 Q210 80 240 0 Q270 45 300 0 Q330 65 360 0 Q390 35 420 0 Q450 75 480 0 Q510 50 540 0 Q570 70 600 0 Q630 40 660 0 Q690 80 720 0 Q750 45 780 0 Q810 65 840 0 Q870 35 900 0 Q930 75 960 0 Q990 50 1020 0 Q1050 70 1080 0 Q1110 40 1140 0 Q1170 65 1200 0 L1200 0 L0 0 Z" fill="#b23a2a" opacity="0.4" transform="translate(0,90) scale(1,-1)"/>
+  </svg>
+</div>
+
+<section id="oracle" class="oracle">
+  <div class="section-inner">
+    <div class="eyebrow" style="justify-content:center;">託宣 · Оракул</div>
+    <h2 style="margin-top:0.7rem;">Спроси маску о мудрости</h2>
+    <p class="oracle-hint" style="margin-top:1rem;">Нажмите на маску</p>
+    <svg class="oracle-mask" id="oracleMask" viewBox="0 0 300 300" onclick="revealQuote()" tabindex="0" role="button" aria-label="Спросить оракула — получить случайную мудрость">
+      <path d="M150 20 C90 20 55 65 55 120 C55 175 85 230 100 250 C110 264 130 272 150 272 C170 272 190 264 200 250 C215 230 245 175 245 120 C245 65 210 20 150 20 Z" fill="#e9e1cc" opacity="0.95"/>
+      <ellipse cx="112" cy="128" rx="15" ry="9" fill="#0b0c0f"/><circle cx="112" cy="128" r="5.5" fill="#e2603f"/>
+      <ellipse cx="188" cy="128" rx="15" ry="9" fill="#0b0c0f"/><circle cx="188" cy="128" r="5.5" fill="#e2603f"/>
+      <path d="M100 175 Q150 225 200 175 Q195 202 150 216 Q105 202 100 175 Z" fill="#0b0c0f"/>
+      <path d="M114 181 L121 197 M150 192 L150 208 M186 181 L179 197" stroke="#c9a35c" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+    <div class="oracle-quote" id="oracleQuote">
+      <p id="oracleText">Нажмите на маску, чтобы услышать голос дерева.</p>
+    </div>
+  </div>
+</section>
+
+<section id="philosophy" style="background:var(--oni-panel-2);">
+  <div class="section-inner philosophy">
+    <div class="philosophy-visual">
+      <svg viewBox="0 0 400 400">
+        <circle cx="200" cy="200" r="150" fill="none" stroke="#b23a2a" stroke-width="10" stroke-dasharray="820" stroke-dashoffset="60" stroke-linecap="round" transform="rotate(-35 200 200)"/>
+        <text x="200" y="215" text-anchor="middle" fill="#e9e1cc" font-family="Shippori Mincho B1, serif" font-size="52" font-weight="800">道</text>
+      </svg>
+    </div>
+    <div>
+      <div class="eyebrow">道 · Путь</div>
+      <h2 style="margin-top:0.7rem; font-size:clamp(2rem,3.6vw,2.8rem);">Стратегия как дисциплина духа</h2>
+      <p style="margin-top:1rem; opacity:0.75; line-height:1.85;">Самурай готовился к бою так же, как готовится к переговорам современный лидер: тишиной ума, ясностью цели и готовностью действовать без промедления.</p>
+      <ul>
+        <li><b>先手 · Сэнтэ</b><span>Инициатива — тот, кто действует первым, определяет форму боя.</span></li>
+        <li><b>残心 · Дзаньсин</b><span>Оставшийся ум — внимание не покидает поле даже после удара.</span></li>
+        <li><b>不動心 · Фудосин</b><span>Непоколебимый ум — решения принимаются без страха и спешки.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="room" class="chess-section">
+  <div class="section-inner">
+    <div class="section-head">
+      <div class="eyebrow">遊戯 · Читальня</div>
+      <h2>Партия в тени клыков</h2>
+      <p>Отдохните от чтения — сыграйте партию. Каждый ход обдуман, как строка старого трактата.</p>
+    </div>
+    <div class="chess-grid">
+      <div class="chess-info">
+        <h3>Тишина между ходами</h3>
+        <p>王手 — «Шах королю» — момент, когда стратегия становится судьбой. Выберите сторону и темп партии.</p>
+        <div class="mode-block">
+          <span class="mode-label">Играть за</span>
+          <div class="mode-row" id="colorModes">
+            <button class="mode-btn active" data-color="w">♔ Кремовых</button>
+            <button class="mode-btn" data-color="b">♚ Алых</button>
+            <button class="mode-btn" data-color="both">Вдвоём (хотсит)</button>
+          </div>
+          <span class="mode-label">Контроль времени</span>
+          <div class="mode-row" id="timeModes">
+            <button class="mode-btn" data-time="60">Пуля · 1 мин</button>
+            <button class="mode-btn active" data-time="180">Блиц · 3 мин</button>
+            <button class="mode-btn" data-time="600">Рапид · 10 мин</button>
+            <button class="mode-btn" data-time="1800">Классика · 30 мин</button>
+          </div>
+        </div>
+        <div class="chess-status" id="statusBox">Ход: <b id="turnLabel">Кремовые</b></div>
+        <div class="chess-controls">
+          <button class="btn primary" onclick="newGame()">Новая партия</button>
+          <button class="btn" onclick="undoMove()">Отменить ход</button>
+        </div>
+      </div>
+      <div class="board-wrap">
+        <div class="clocks-row">
+          <div class="clock-chip" id="clockChipB"><span><span class="dot dot-b"></span>Алые</span><b id="clockB">03:00</b></div>
+          <div class="clock-chip" id="clockChipW"><span><span class="dot dot-w"></span>Кремовые</span><b id="clockW">03:00</b></div>
+        </div>
+        <div class="board-frame">
+          <div class="ranks-col" id="ranksCol"></div>
+          <div class="board-col">
+            <div id="board"></div>
+            <div class="files-row" id="filesRow"></div>
+          </div>
+        </div>
+        <div class="board-footer"><span>♔ Кремовые · ♚ Алые</span><span id="moveCount">Ходов: 0</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="media" style="background:var(--oni-panel-2);">
+  <div class="section-inner">
+    <div class="section-head">
+      <div class="eyebrow">映像 · Медиатека</div>
+      <h2>Смотреть и вдохновляться</h2>
+      <p>Пара роликов о философии бусидо и стратегии, которая легла в основу нашего каталога.</p>
+    </div>
+    <div class="media-grid">
+      <div>
+        <div class="video-frame"><iframe src="https://www.youtube.com/embed/uXHLYgSQymA" title="The Philosophy of Bushido" loading="lazy" allowfullscreen></iframe></div>
+        <p class="video-caption">道 · О философии Бусидо и кодексе самурайской чести — по мотивам книги Инадзо Нитобэ, которая есть в нашем каталоге.</p>
+      </div>
+      <div>
+        <div class="video-frame"><iframe src="https://www.youtube.com/embed/E5ut6EGb4_o" title="The Book of Five Rings" loading="lazy" allowfullscreen></iframe></div>
+        <p class="video-caption">五輪書 · Разбор «Книги пяти колец» Миямото Мусаси — стратегия, применимая далеко за пределами додзё.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="dojo" class="dojo-section">
+  <div class="section-inner">
+    <div class="section-head">
+      <div class="eyebrow">試し斬り · Додзё</div>
+      <h2>Разруби бамбук на скорость</h2>
+      <p>Проведите зажатой мышью или пальцем по бамбуку, чтобы разрубить его одним движением. Золотой стебель даёт больше очков, алый знак «凶» — ловушка, отнимает жизнь.</p>
+    </div>
+    <div class="dojo-grid">
+      <div>
+        <div class="video-frame"><iframe src="https://www.youtube.com/embed/6beu6jzD4JE" title="Tameshigiri bamboo cutting" loading="lazy" allowfullscreen></iframe></div>
+        <p class="video-caption">Так рубят бамбук настоящим клинком в традиции тамэсигири — теперь попробуйте сами, виртуально, справа.</p>
+      </div>
+      <div>
+        <div class="game-hud">
+          <div class="hud-chip">Очки <b id="gameScore">0</b></div>
+          <div class="hud-chip">Жизни <b id="gameLives">◆ ◆ ◆</b></div>
+          <button class="btn primary" id="gameBtn" onclick="startGame()">Начать разруб</button>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="gameCanvas" width="600" height="440"></canvas>
+          <div class="game-msg" id="gameMsg">試し斬り<br>Нажмите «Начать разруб», затем режьте бамбук свайпом мыши или пальца.<br>Избегайте алых ловушек «凶».</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>鬼書堂 · ONI SHOTEN — 一期一会 · Каждая книга — единственная встреча</footer>
+
+<!-- cart drawer -->
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Корзина">
+  <div class="drawer-head"><h3>Корзина</h3><button class="drawer-close" onclick="toggleCart(false)" aria-label="Закрыть корзину">&times;</button></div>
+  <div class="drawer-items" id="drawerItems"></div>
+  <div class="drawer-foot">
+    <div class="drawer-total"><span>Итого</span><span id="cartTotal">₽0</span></div>
+    <button class="btn primary" style="width:100%;" onclick="checkout()">Оформить заказ</button>
+  </div>
+</div>
+
+<script>
+// ---------- scroll reveal (defined early: renderBooks() needs it right away) ----------
+const revealIO = new IntersectionObserver((entries)=>{
+  entries.forEach(entry=>{
+    if(entry.isIntersecting){
+      entry.target.classList.add('in-view');
+      revealIO.unobserve(entry.target);
+    }
+  });
+}, {threshold:0.12, rootMargin:'0px 0px -40px 0px'});
+function initReveal(){
+  document.querySelectorAll('.reveal:not(.in-view)').forEach(el=>revealIO.observe(el));
+}
+
+// ---------- ember particles ----------
+(function(){
+  const field = document.getElementById('ember-field');
+  const n = window.innerWidth < 700 ? 14 : 26;
+  for(let i=0;i<n;i++){
+    const p = document.createElement('div');
+    p.className='ember-particle';
+    const size = 3 + Math.random()*6;
+    p.style.width = size+'px'; p.style.height=size+'px';
+    p.style.left = Math.random()*100+'vw';
+    const dur = 7 + Math.random()*9;
+    p.style.animationDuration = dur+'s, '+(1.6+Math.random()*2)+'s';
+    p.style.animationDelay = (Math.random()*-dur)+'s, '+(Math.random()*-2)+'s';
+    field.appendChild(p);
+  }
+})();
+
+// ---------- cursor sparks ----------
+let lastSpark = 0;
+document.addEventListener('mousemove', (e)=>{
+  const now = Date.now();
+  if(now - lastSpark < 40) return;
+  lastSpark = now;
+  const s = document.createElement('div');
+  s.className='spark';
+  s.style.left = e.clientX+'px';
+  s.style.top = e.clientY+'px';
+  document.body.appendChild(s);
+  setTimeout(()=>s.remove(), 900);
+});
+
+// ---------- books ----------
+const books = [
+  {id:1, title:"Дзен сделки", author:"М. Исикава", cat:"business", tag:"Новинка", price:890, motif:"ink", rating:4.6, reviews:128, best:false, colors:["#3a2a1d","#120e0a"], blurb:"Как вести переговоры с ясностью пустого ума: техники дзен для деловых встреч и сложных сделок."},
+  {id:2, title:"Метод Кайдзен для стартапов", author:"Х. Сато", cat:"business", tag:"Новинка", price:760, motif:"stairs", rating:4.4, reviews:94, best:false, colors:["#332a17","#110d08"], blurb:"Философия маленьких ежедневных улучшений, применённая к росту молодой компании."},
+  {id:3, title:"Ронин-капитал", author:"Т. Куроса", cat:"business", tag:"Новинка", price:990, motif:"peak", rating:4.8, reviews:156, best:true, colors:["#2e2018","#100b09"], blurb:"Стратегии без хозяина: как строить бизнес независимо от чужих правил игры."},
+  {id:4, title:"Икигай для основателей", author:"Р. Танака", cat:"business", tag:"Новинка", price:850, motif:"venn", rating:4.7, reviews:210, best:true, colors:["#2c2417","#0f0c08"], blurb:"Соединение личного смысла и предпринимательства — практическое руководство."},
+  {id:5, title:"Ваби-саби лидерство", author:"К. Эндо", cat:"philosophy", tag:"Новинка", price:720, motif:"brokenmoon", rating:4.3, reviews:61, best:false, colors:["#3a1f1c","#130a09"], blurb:"Красота несовершенного в управлении людьми: как вести команду без иллюзии контроля."},
+  {id:6, title:"Кинцуги: искусство чинить сломанное", author:"А. Морита", cat:"philosophy", tag:"Новинка", price:680, motif:"kintsugi", rating:4.9, reviews:302, best:true, colors:["#3d2118","#140b08"], blurb:"О провалах, которые становятся золотыми швами в истории компании."},
+  {id:7, title:"Мусин: действие без колебаний", author:"С. Курода", cat:"philosophy", tag:"Новинка", price:740, motif:"enso", rating:4.2, reviews:47, best:false, colors:["#331e1a","#110a09"], blurb:"Практики боевых искусств, переработанные для быстрых и точных решений в бизнесе."},
+  {id:8, title:"Тихий разум", author:"Наставник Рёан", cat:"philosophy", tag:"Новинка", price:690, motif:"ripple", rating:4.5, reviews:88, best:false, colors:["#2f1e1b","#0f0a09"], blurb:"Заметки о дзен-практике для тех, кто живёт в постоянном шуме дедлайнов."},
+  {id:9, title:"Книга пяти колец", author:"Миямото Мусаси", cat:"classic", tag:"Классика", price:650, motif:"blade", rating:4.9, reviews:540, best:true, colors:["#1a222c","#0a0d10"], blurb:"Трактат о стратегии величайшего фехтовальщика Японии — вне времени и вне поля боя."},
+  {id:10, title:"Искусство войны", author:"Сунь-цзы", cat:"classic", tag:"Классика", price:590, motif:"mountains", rating:4.8, reviews:610, best:true, colors:["#1c212b","#0a0c0f"], blurb:"Древнекитайский трактат о стратегии, ставший настольной книгой мировых лидеров бизнеса."},
+  {id:11, title:"Бусидо: Душа Японии", author:"Инадзо Нитобэ", cat:"classic", tag:"Классика", price:610, motif:"torii", rating:4.6, reviews:175, best:false, colors:["#1e2530","#0b0d10"], blurb:"Кодекс самурайской чести, объясняющий японский характер западному читателю."},
+  {id:12, title:"Хагакурэ", author:"Ямамото Цунэтомо", cat:"classic", tag:"Классика", price:630, motif:"leaves", rating:4.7, reviews:233, best:false, colors:["#20232d","#0b0c0f"], blurb:"«Сокрытое в листве» — размышления самурая о смерти, долге и ясности цели."}
+];
+
+function starRow(rating){
+  const full = Math.round(rating);
+  return '★'.repeat(full) + '☆'.repeat(5-full);
+}
+
+// ---------- procedural cover art ----------
+function coverArt(motif, accent, gold){
+  const M = {
+    ink: `<path d="M150 40 C120 60 90 90 95 130 C98 160 130 175 150 165 C175 155 190 120 175 90 C165 70 150 55 150 40 Z" fill="${accent}" opacity="0.85"/><circle cx="150" cy="105" r="6" fill="${gold}"/>`,
+    stairs: `<rect x="60" y="150" width="35" height="20" fill="${accent}"/><rect x="100" y="125" width="35" height="45" fill="${accent}"/><rect x="140" y="95" width="35" height="75" fill="${accent}"/><rect x="180" y="60" width="35" height="110" fill="${gold}"/>`,
+    peak: `<path d="M40 170 L110 70 L150 120 L190 50 L260 170 Z" fill="${accent}"/><circle cx="205" cy="55" r="18" fill="${gold}" opacity="0.9"/>`,
+    venn: `<circle cx="120" cy="90" r="55" fill="${accent}" opacity="0.55"/><circle cx="180" cy="90" r="55" fill="${gold}" opacity="0.4"/><circle cx="120" cy="150" r="55" fill="${gold}" opacity="0.35"/><circle cx="180" cy="150" r="55" fill="${accent}" opacity="0.5"/>`,
+    brokenmoon: `<circle cx="150" cy="110" r="65" fill="${accent}"/><path d="M150 45 A65 65 0 0 1 150 175" stroke="#0b0c0f" stroke-width="10" fill="none"/><path d="M110 60 L100 45 M170 170 L182 184" stroke="${gold}" stroke-width="3"/>`,
+    kintsugi: `<path d="M90 60 Q150 40 210 60 L200 160 Q150 180 100 160 Z" fill="${accent}" opacity="0.7"/><path d="M95 90 L150 105 L120 130 L205 140" stroke="${gold}" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+    enso: `<circle cx="150" cy="110" r="65" fill="none" stroke="${accent}" stroke-width="14" stroke-dasharray="380" stroke-dashoffset="24" stroke-linecap="round" transform="rotate(-30 150 110)"/>`,
+    ripple: `<circle cx="150" cy="110" r="20" fill="none" stroke="${gold}" stroke-width="3"/><circle cx="150" cy="110" r="42" fill="none" stroke="${accent}" stroke-width="3"/><circle cx="150" cy="110" r="64" fill="none" stroke="${accent}" stroke-width="2" opacity="0.6"/>`,
+    blade: `<rect x="145" y="30" width="10" height="120" fill="${accent}"/><rect x="120" y="150" width="60" height="10" fill="${gold}"/><rect x="140" y="160" width="20" height="35" fill="${gold}"/>`,
+    mountains: `<path d="M30 170 L90 90 L130 140 L180 60 L270 170 Z" fill="${accent}"/><path d="M0 170 L60 130 L110 170 Z" fill="${gold}" opacity="0.5"/>`,
+    torii: `<rect x="70" y="55" width="14" height="115" fill="${accent}"/><rect x="216" y="55" width="14" height="115" fill="${accent}"/><rect x="55" y="45" width="190" height="14" fill="${gold}"/><rect x="75" y="70" width="150" height="9" fill="${gold}"/>`,
+    leaves: `<path d="M110 60 Q80 90 95 130 Q115 150 140 130 Q125 95 110 60Z" fill="${accent}"/><path d="M190 80 Q220 105 205 145 Q180 160 165 135 Q180 105 190 80Z" fill="${gold}" opacity="0.85"/><path d="M150 130 Q140 160 155 185 Q175 190 178 165 Q165 145 150 130Z" fill="${accent}" opacity="0.7"/>`
+  };
+  return `<svg viewBox="0 0 300 220" xmlns="http://www.w3.org/2000/svg">${M[motif]||M.enso}</svg>`;
+}
+
+const grid = document.getElementById('bookGrid');
+function renderBooks(filter){
+  grid.innerHTML = books.filter(b=> filter==='all' || b.cat===filter).map(b=>`
+    <div class="book-card reveal" tabindex="0" role="button" aria-label="${b.title}, ${b.author}, ${b.price} рублей — нажмите, чтобы посмотреть описание">
+      <div class="book-card-inner">
+        <div class="book-face book-front" style="--cat-a:${b.colors[0]}; --cat-b:${b.colors[1]};">
+          ${b.best ? '<div class="ribbon">Бестселлер</div>' : ''}
+          <div class="tag">${b.tag}</div>
+          <div class="book-cover-art">
+            <div class="cover-frame"></div>
+            ${coverArt(b.motif, 'rgba(233,225,204,0.5)', '#c9a35c')}
+            <div class="cover-title">${b.title}</div>
+            <div class="cover-stamp">鬼書堂</div>
+          </div>
+          <div class="book-info-band">
+            <div class="author">${b.author}</div>
+            <div class="stars"><span class="star-row">${starRow(b.rating)}</span><span class="review-count">${b.rating} · ${b.reviews}</span></div>
+            <div class="price">₽${b.price}</div>
+          </div>
+        </div>
+        <div class="book-face book-back">
+          <div>
+            <h3 style="font-size:1rem;">${b.title}</h3>
+            <p>${b.blurb}</p>
+          </div>
+          <button class="add-btn" onclick="addToCart(${b.id})">Добавить в корзину</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  initReveal();
+  grid.querySelectorAll('.book-card').forEach(card=>{
+    card.addEventListener('click', (e)=>{
+      if(e.target.closest('.add-btn')) return;
+      card.classList.toggle('flipped');
+    });
+    card.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter' || e.key===' '){
+        e.preventDefault();
+        card.classList.toggle('flipped');
+      }
+    });
+  });
+}
+renderBooks('all');
+
+document.getElementById('filters').addEventListener('click', (e)=>{
+  if(e.target.classList.contains('filter-btn')){
+    document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+    e.target.classList.add('active');
+    renderBooks(e.target.dataset.cat);
+  }
+});
+
+// ---------- cart ----------
+let cart = [];
+function addToCart(id){
+  const book = books.find(b=>b.id===id);
+  const existing = cart.find(c=>c.id===id);
+  if(existing){ existing.qty++; } else { cart.push({...book, qty:1}); }
+  renderCart();
+  toggleCart(true);
+  showToast(`«${book.title}» добавлена в корзину`);
+}
+function changeQty(id, delta){
+  const item = cart.find(c=>c.id===id);
+  if(!item) return;
+  item.qty += delta;
+  if(item.qty <= 0) cart = cart.filter(c=>c.id!==id);
+  renderCart();
+}
+function removeFromCart(id){ cart = cart.filter(c=>c.id!==id); renderCart(); }
+function renderCart(){
+  const itemsEl = document.getElementById('drawerItems');
+  const totalEl = document.getElementById('cartTotal');
+  const badge = document.getElementById('cartBadge');
+  const count = cart.reduce((s,c)=>s+c.qty,0);
+  badge.textContent = count;
+  if(cart.length===0){
+    itemsEl.innerHTML = '<div class="drawer-empty">Корзина пуста — выберите книгу с полки.</div>';
+  } else {
+    itemsEl.innerHTML = cart.map(c=>`
+      <div class="cart-item">
+        <div>
+          <div class="ci-title">${c.title}</div>
+          <div class="ci-price">₽${c.price} × ${c.qty} = ₽${c.price*c.qty}</div>
+        </div>
+        <div class="qty-controls">
+          <button class="qty-btn" onclick="changeQty(${c.id},-1)">−</button>
+          <span class="qty-val">${c.qty}</span>
+          <button class="qty-btn" onclick="changeQty(${c.id},1)">+</button>
+        </div>
+      </div>`).join('');
+  }
+  const total = cart.reduce((s,c)=>s+c.price*c.qty,0);
+  totalEl.textContent = '₽'+total;
+}
+renderCart();
+function toggleCart(open){
+  document.getElementById('drawer').classList.toggle('open', open);
+  document.getElementById('overlay').classList.toggle('open', open);
+}
+document.getElementById('overlay').addEventListener('click', ()=>toggleCart(false));
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'Escape'){
+    if(document.getElementById('drawer').classList.contains('open')) toggleCart(false);
+    document.getElementById('navLinks').classList.remove('open');
+  }
+});
+function checkout(){
+  if(cart.length===0) return;
+  showToast('Демо-магазин: подключите Wix Stores для приёма настоящих платежей', 3600);
+}
+
+// ---------- toast ----------
+let toastTimer = null;
+function showToast(text, duration=2600){
+  let el = document.getElementById('toast');
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'toast';
+    el.className = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> el.classList.remove('show'), duration);
+}
+
+// ---------- oracle quotes ----------
+const quotes = [
+  {q:"Семь раз упади, восемь раз поднимись.", a:"Японская пословица"},
+  {q:"Пустая чашка может быть наполнена; полная — уже нет.", a:"Дзен-афоризм"},
+  {q:"До просветления — руби дрова, носи воду. После — руби дрова, носи воду.", a:"Дзен-присказка"},
+  {q:"Меч, вынутый в гневе, всегда режет своего хозяина.", a:"Самурайская мудрость"},
+  {q:"Гора не спорит с ветром — она просто стоит.", a:"Дзен-афоризм"},
+  {q:"Тот, кто боится проиграть, уже наполовину проиграл.", a:"Кодекс Бусидо"},
+  {q:"Один миг, одна встреча — 一期一会.", a:"Принцип тя-но-ю"},
+  {q:"Путь в тысячу ри начинается с одного шага.", a:"Восточная пословица"}
+];
+function revealQuote(){
+  const mask = document.getElementById('oracleMask');
+  mask.classList.remove('shake'); void mask.offsetWidth; mask.classList.add('shake');
+  const pick = quotes[Math.floor(Math.random()*quotes.length)];
+  const box = document.getElementById('oracleQuote');
+  box.innerHTML = `<p>「${pick.q}」</p><div class="attr">${pick.a}</div>`;
+}
+document.getElementById('oracleMask').addEventListener('keydown', (e)=>{
+  if(e.key==='Enter' || e.key===' '){ e.preventDefault(); revealQuote(); }
+});
+
+// ---------- chess: unicode pieces, side select, simple AI, clocks ----------
+const pieceGlyphs = {
+  w: { p:'♙', n:'♘', b:'♗', r:'♖', q:'♕', k:'♔' },
+  b: { p:'♟', n:'♞', b:'♝', r:'♜', q:'♛', k:'♚' }
+};
+const pieceValue = { p:1, n:3, b:3, r:5, q:9, k:0 };
+
+let game = new Chess();
+let selected = null;
+let legalTargets = [];
+let playerColor = 'w';        // 'w' | 'b' | 'both'
+let vsComputer = true;
+let timeControlSeconds = 180;
+let clockW = 180, clockB = 180;
+let clockInterval = null;
+let gameLocked = false;       // true once a game ends (checkmate/draw/time)
+
+const boardEl = document.getElementById('board');
+const turnLabel = document.getElementById('turnLabel');
+const statusBox = document.getElementById('statusBox');
+const moveCount = document.getElementById('moveCount');
+const clockWEl = document.getElementById('clockW');
+const clockBEl = document.getElementById('clockB');
+const clockChipW = document.getElementById('clockChipW');
+const clockChipB = document.getElementById('clockChipB');
+
+function squareName(file,rank){ return 'abcdefgh'[file] + (8-rank); }
+function computerColor(){ return playerColor === 'w' ? 'b' : 'w'; }
+
+function renderCoords(){
+  const flip = playerColor === 'b';
+  const files = flip ? ['h','g','f','e','d','c','b','a'] : ['a','b','c','d','e','f','g','h'];
+  const ranks = flip ? ['1','2','3','4','5','6','7','8'] : ['8','7','6','5','4','3','2','1'];
+  document.getElementById('filesRow').innerHTML = files.map(f=>`<span>${f}</span>`).join('');
+  document.getElementById('ranksCol').innerHTML = ranks.map(r=>`<span>${r}</span>`).join('');
+}
+
+function renderBoard(){
+  boardEl.innerHTML = '';
+  renderCoords();
+  const board = game.board();
+  const flip = playerColor === 'b';
+  for(let i=0;i<8;i++){
+    for(let j=0;j<8;j++){
+      const rankIdx = flip ? 7-i : i;
+      const fileIdx = flip ? 7-j : j;
+      const name = squareName(fileIdx, rankIdx);
+      const isLight = (rankIdx+fileIdx)%2===0;
+      const sq = document.createElement('div');
+      sq.className = 'sq ' + (isLight?'light':'dark');
+      sq.dataset.square = name;
+      const piece = board[rankIdx][fileIdx];
+      if(piece){
+        sq.textContent = pieceGlyphs[piece.color][piece.type];
+        sq.classList.add(piece.color==='w' ? 'piece-w':'piece-b');
+      }
+      if(selected === name) sq.classList.add('selected');
+      if(legalTargets.includes(name)){
+        sq.classList.add('legal');
+        if(piece) sq.classList.add('occupied');
+      }
+      sq.addEventListener('click', ()=>onSquareClick(name));
+      boardEl.appendChild(sq);
+    }
+  }
+  updateStatus();
+}
+
+function onSquareClick(name){
+  if(gameLocked) return;
+  if(vsComputer && game.turn() !== playerColor) return; // wait for computer
+  const piece = game.get(name);
+  if(selected){
+    const move = game.move({from:selected, to:name, promotion:'q'});
+    if(move){
+      selected=null; legalTargets=[]; renderBoard();
+      afterMove();
+      return;
+    }
+    if(piece && piece.color === game.turn()){
+      selected = name; legalTargets = game.moves({square:name, verbose:true}).map(m=>m.to); renderBoard(); return;
+    }
+    selected = null; legalTargets = []; renderBoard(); return;
+  }
+  if(piece && piece.color === game.turn()){
+    selected = name; legalTargets = game.moves({square:name, verbose:true}).map(m=>m.to); renderBoard();
+  }
+}
+
+function afterMove(){
+  if(game.game_over()){ lockGame(); return; }
+  if(vsComputer && game.turn() === computerColor()){
+    setTimeout(computerMove, 550);
+  }
+}
+
+function computerMove(){
+  if(gameLocked || game.game_over()) return;
+  const moves = game.moves({verbose:true});
+  if(moves.length===0) return;
+  let best = null, bestScore = -Infinity;
+  moves.forEach(m=>{
+    let score = Math.random();
+    if(m.captured) score += pieceValue[m.captured]*3;
+    if(m.san && m.san.includes('+')) score += 2;
+    if(score > bestScore){ bestScore = score; best = m; }
+  });
+  game.move({from:best.from, to:best.to, promotion:'q'});
+  renderBoard();
+  if(game.game_over()) lockGame();
+}
+
+function updateStatus(){
+  const turnIsWhite = game.turn() === 'w';
+  turnLabel.textContent = turnIsWhite ? 'Кремовые' : 'Алые';
+  moveCount.textContent = 'Ходов: ' + game.history().length;
+  clockChipW.classList.toggle('active-turn', turnIsWhite && !gameLocked);
+  clockChipB.classList.toggle('active-turn', !turnIsWhite && !gameLocked);
+  if(gameLocked) return;
+  if(game.in_checkmate()){
+    statusBox.innerHTML = '<b>詰み · Мат!</b> Победа за ' + (turnIsWhite?'алыми':'кремовыми') + '.';
+  } else if(game.in_draw()){
+    statusBox.innerHTML = '<b>引き分け · Ничья.</b>';
+  } else if(game.in_check()){
+    statusBox.innerHTML = 'Ход: <b>' + (turnIsWhite?'Кремовые':'Алые') + '</b> — 王手 Шах!';
+  } else {
+    statusBox.innerHTML = 'Ход: <b>' + (turnIsWhite?'Кремовые':'Алые') + '</b>';
+  }
+}
+
+function lockGame(){
+  gameLocked = true;
+  clearInterval(clockInterval);
+  updateStatus();
+  clockChipW.classList.remove('active-turn');
+  clockChipB.classList.remove('active-turn');
+}
+
+function fmtClock(s){
+  s = Math.max(0, s);
+  const m = Math.floor(s/60), ss = s%60;
+  return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+}
+function renderClocks(){
+  clockWEl.textContent = fmtClock(clockW);
+  clockBEl.textContent = fmtClock(clockB);
+}
+function startClock(){
+  clearInterval(clockInterval);
+  clockInterval = setInterval(()=>{
+    if(gameLocked || game.game_over()) { lockGame(); return; }
+    if(game.turn()==='w'){ clockW--; if(clockW<=0){ clockW=0; renderClocks(); flagFall('w'); return; } }
+    else { clockB--; if(clockB<=0){ clockB=0; renderClocks(); flagFall('b'); return; } }
+    renderClocks();
+  }, 1000);
+}
+function flagFall(color){
+  gameLocked = true;
+  clearInterval(clockInterval);
+  statusBox.innerHTML = '<b>⏱ Флаг упал!</b> Время ' + (color==='w'?'кремовых':'алых') + ' истекло — победа ' + (color==='w'?'алых':'кремовых') + '.';
+  clockChipW.classList.remove('active-turn');
+  clockChipB.classList.remove('active-turn');
+}
+
+function newGame(){
+  game = new Chess();
+  selected = null; legalTargets = [];
+  gameLocked = false;
+  clockW = timeControlSeconds; clockB = timeControlSeconds;
+  vsComputer = playerColor !== 'both';
+  renderClocks();
+  renderBoard();
+  startClock();
+  if(vsComputer && game.turn() === computerColor()){
+    setTimeout(computerMove, 600);
+  }
+}
+function undoMove(){
+  if(gameLocked) return;
+  game.undo();
+  if(vsComputer) game.undo(); // undo computer's reply too, back to player's turn
+  selected=null; legalTargets=[]; renderBoard();
+}
+
+// mode controls
+document.getElementById('colorModes').addEventListener('click', (e)=>{
+  const btn = e.target.closest('[data-color]');
+  if(!btn) return;
+  document.querySelectorAll('#colorModes .mode-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  playerColor = btn.dataset.color;
+  newGame();
+});
+document.getElementById('timeModes').addEventListener('click', (e)=>{
+  const btn = e.target.closest('[data-time]');
+  if(!btn) return;
+  document.querySelectorAll('#timeModes .mode-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  timeControlSeconds = parseInt(btn.dataset.time, 10);
+  newGame();
+});
+
+// ---------- scroll reveal (static sections) ----------
+document.querySelectorAll('.section-head, .principle, .philosophy li, .quote-card').forEach(el=>el.classList.add('reveal'));
+initReveal();
+
+// ---------- mobile nav ----------
+const navToggle = document.getElementById('navToggle');
+const navLinksEl = document.getElementById('navLinks');
+navToggle.addEventListener('click', ()=>{
+  const isOpen = navLinksEl.classList.toggle('open');
+  navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+});
+navLinksEl.querySelectorAll('a').forEach(a=> a.addEventListener('click', ()=> navLinksEl.classList.remove('open')));
+
+// ---------- back to top ----------
+const toTopBtn = document.getElementById('toTop');
+window.addEventListener('scroll', ()=>{
+  toTopBtn.classList.toggle('show', window.scrollY > 700);
+});
+
+// ---------- scroll-spy active nav link ----------
+const navAnchors = Array.from(navLinksEl.querySelectorAll('a[href^="#"]'));
+const spyTargets = navAnchors
+  .map(a=>({a, el:document.getElementById(a.getAttribute('href').slice(1))}))
+  .filter(t=>t.el);
+const spyIO = new IntersectionObserver((entries)=>{
+  entries.forEach(entry=>{
+    const match = spyTargets.find(t=>t.el===entry.target);
+    if(match && entry.isIntersecting){
+      navAnchors.forEach(a=>a.classList.remove('active'));
+      match.a.classList.add('active');
+    }
+  });
+}, {rootMargin:'-45% 0px -50% 0px'});
+spyTargets.forEach(t=>spyIO.observe(t.el));
+
+newGame();
+
+// ---------- dojo mini-game: bamboo cutting ----------
+(function(){
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const gameMsg = document.getElementById('gameMsg');
+  const scoreEl = document.getElementById('gameScore');
+  const livesEl = document.getElementById('gameLives');
+  const btn = document.getElementById('gameBtn');
+
+  let state = 'idle';
+  let score = 0, lives = 3;
+  let objects = [], particles = [], trail = [];
+  let spawnTimer = 0, spawnInterval = 1000;
+  let lastTime = 0, rafId = null;
+  let pointerDown = false;
+
+  function roundRect(c,x,y,w,h,r){
+    c.beginPath();
+    c.moveTo(x+r,y);
+    c.arcTo(x+w,y,x+w,y+h,r);
+    c.arcTo(x+w,y+h,x,y+h,r);
+    c.arcTo(x,y+h,x,y,r);
+    c.arcTo(x,y,x+w,y,r);
+    c.closePath();
+  }
+
+  function spawnObject(){
+    const r = Math.random();
+    const type = r > 0.85 ? 'trap' : (r > 0.68 ? 'bonus' : 'normal');
+    objects.push({
+      x: 60 + Math.random()*(canvas.width-120),
+      y: canvas.height + 30,
+      vx: (Math.random()-0.5)*70,
+      vy: -(470 + Math.random()*170),
+      rot: Math.random()*Math.PI,
+      vr: (Math.random()-0.5)*3,
+      r: 26, type, sliced:false
+    });
+  }
+
+  function spawnParticles(x,y,color,n){
+    for(let i=0;i<n;i++){
+      const ang = Math.random()*Math.PI*2;
+      const speed = 80 + Math.random()*200;
+      particles.push({
+        x,y, vx:Math.cos(ang)*speed, vy:Math.sin(ang)*speed - 140,
+        rot:Math.random()*Math.PI, vr:(Math.random()-0.5)*6,
+        life:450+Math.random()*300, maxLife:750, size:5+Math.random()*5, color
+      });
+    }
+  }
+
+  function distToSegment(px,py,ax,ay,bx,by){
+    const abx=bx-ax, aby=by-ay;
+    const denom = abx*abx+aby*aby || 1;
+    const t = Math.max(0,Math.min(1, ((px-ax)*abx+(py-ay)*aby)/denom));
+    const cx = ax+abx*t, cy = ay+aby*t;
+    return Math.hypot(px-cx,py-cy);
+  }
+
+  function handleSlice(o){
+    if(o.type==='trap'){
+      lives--; score = Math.max(0, score-2);
+      spawnParticles(o.x,o.y,'#e2603f',14);
+    } else if(o.type==='bonus'){
+      score += 3;
+      spawnParticles(o.x,o.y,'#e2c07a',14);
+    } else {
+      score += 1;
+      spawnParticles(o.x,o.y,'#c9a35c',12);
+    }
+    updateHUD();
+    if(lives<=0) endGame();
+  }
+
+  function checkSlice(px,py,qx,qy){
+    objects.forEach(o=>{
+      if(o.sliced) return;
+      if(distToSegment(o.x,o.y,px,py,qx,qy) < o.r+6){
+        o.sliced = true;
+        handleSlice(o);
+      }
+    });
+  }
+
+  function updateHUD(){
+    scoreEl.textContent = score;
+    livesEl.textContent = lives>0 ? '◆ '.repeat(lives).trim() : '—';
+  }
+
+  function getPos(e){
+    const rect = canvas.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x:(cx-rect.left)*(canvas.width/rect.width), y:(cy-rect.top)*(canvas.height/rect.height) };
+  }
+
+  canvas.addEventListener('mousedown', e=>{ if(state!=='playing') return; pointerDown=true; trail=[{...getPos(e), t:performance.now()}]; });
+  canvas.addEventListener('mousemove', e=>{
+    if(!pointerDown || state!=='playing') return;
+    const p = getPos(e); const prev = trail[trail.length-1];
+    trail.push({...p, t:performance.now()});
+    if(prev) checkSlice(prev.x,prev.y,p.x,p.y);
+  });
+  window.addEventListener('mouseup', ()=>{ pointerDown=false; });
+  canvas.addEventListener('touchstart', e=>{ if(state!=='playing') return; pointerDown=true; trail=[{...getPos(e), t:performance.now()}]; }, {passive:true});
+  canvas.addEventListener('touchmove', e=>{
+    if(!pointerDown || state!=='playing') return;
+    e.preventDefault();
+    const p = getPos(e); const prev = trail[trail.length-1];
+    trail.push({...p, t:performance.now()});
+    if(prev) checkSlice(prev.x,prev.y,p.x,p.y);
+  }, {passive:false});
+  canvas.addEventListener('touchend', ()=>{ pointerDown=false; });
+
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const grad = ctx.createRadialGradient(canvas.width/2,canvas.height*0.3,20,canvas.width/2,canvas.height*0.3,canvas.width*0.8);
+    grad.addColorStop(0,'rgba(178,58,42,0.1)'); grad.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle = grad; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    objects.forEach(o=>{
+      ctx.save();
+      ctx.translate(o.x,o.y); ctx.rotate(o.rot);
+      const base = o.type==='trap' ? '#b23a2a' : (o.type==='bonus' ? '#e2c07a' : '#c9a35c');
+      const dark = o.type==='trap' ? '#5c1912' : '#5a4525';
+      ctx.fillStyle = base; roundRect(ctx,-10,-32,20,64,9); ctx.fill();
+      ctx.fillStyle = dark;
+      for(let ring=-20; ring<=20; ring+=16){ ctx.fillRect(-10, ring, 20, 4); }
+      ctx.fillStyle = '#0b0c0f';
+      ctx.font = '18px "Shippori Mincho B1", serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(o.type==='trap' ? '凶' : (o.type==='bonus' ? '金' : ''), 0, 3);
+      ctx.restore();
+    });
+
+    particles.forEach(p=>{
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life/p.maxLife);
+      ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*0.4);
+      ctx.restore();
+    });
+    ctx.globalAlpha = 1;
+
+    if(trail.length>1){
+      ctx.save();
+      ctx.strokeStyle = 'rgba(226,96,63,0.85)';
+      ctx.lineWidth = 5; ctx.lineCap='round'; ctx.lineJoin='round';
+      ctx.shadowColor = 'rgba(226,96,63,0.7)'; ctx.shadowBlur = 10;
+      ctx.beginPath();
+      trail.forEach((pt,i)=>{ if(i===0) ctx.moveTo(pt.x,pt.y); else ctx.lineTo(pt.x,pt.y); });
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function loop(ts){
+    if(state!=='playing') return;
+    if(!lastTime) lastTime = ts;
+    let dt = (ts-lastTime)/1000; lastTime = ts;
+    dt = Math.min(dt, 0.05);
+
+    spawnTimer += dt*1000;
+    if(spawnTimer > spawnInterval){
+      spawnTimer = 0; spawnObject();
+      spawnInterval = Math.max(450, spawnInterval-8);
+    }
+    const gravity = 650;
+    objects.forEach(o=>{ o.x += o.vx*dt; o.y += o.vy*dt; o.vy += gravity*dt; o.rot += o.vr*dt; });
+    objects = objects.filter(o=>{
+      if(o.sliced) return false;
+      if(o.y - o.r > canvas.height + 40){
+        if(o.type !== 'trap'){ lives--; updateHUD(); if(lives<=0){ endGame(); } }
+        return false;
+      }
+      return true;
+    });
+    particles.forEach(p=>{ p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy += gravity*0.5*dt; p.life -= dt*1000; p.rot += p.vr*dt; });
+    particles = particles.filter(p=>p.life>0);
+    const now = performance.now();
+    trail = trail.filter(pt => now-pt.t < 130);
+
+    draw();
+    if(state==='playing') rafId = requestAnimationFrame(loop);
+  }
+
+  window.startGame = function(){
+    if(state==='playing') return;
+    state = 'playing'; score = 0; lives = 3;
+    objects = []; particles = []; trail = [];
+    spawnTimer = 0; spawnInterval = 1000; lastTime = 0;
+    updateHUD();
+    gameMsg.classList.add('hidden');
+    btn.textContent = 'Идёт разруб…';
+    btn.disabled = true;
+    rafId = requestAnimationFrame(loop);
+  };
+
+  function endGame(){
+    state = 'over';
+    cancelAnimationFrame(rafId);
+    btn.disabled = false;
+    btn.textContent = 'Играть снова';
+    gameMsg.innerHTML = `<div><b style="font-family:'Shippori Mincho B1',serif; font-size:1.3rem; color:var(--gold);">Партия окончена</b><br>Счёт: ${score}<br><span style="opacity:.6; font-size:0.82rem;">Нажмите «Играть снова», чтобы попробовать ещё раз</span></div>`;
+    gameMsg.classList.remove('hidden');
+  }
+})();
+</script>
+
+</body>
+</html>
